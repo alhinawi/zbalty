@@ -10,9 +10,6 @@ name = "ORDER"
 class_name = "OrderRoom"
 script_name = "zbalty-orders"
 
-[vars]
-COLLECTOR_CODE = "2468"
-
 # الطلبات: مساحة KV لكل بيئة. أي تجربة على Preview بتكتب في مساحة فاضية،
 # ومبتلمسش طلب حقيقي.
 [env.production]
@@ -20,3 +17,11 @@ kv_namespaces = [{ binding = "REQUESTS", id = "3bb6f7927acb4eae996840af8e05df05"
 
 [env.preview]
 kv_namespaces = [{ binding = "REQUESTS", id = "bdffa08466dc42d2a07bb584188c1326" }]
+
+# الكود مكتوب صريح في كل بيئة: [vars] اللي بره الأقسام مش بتتورّث لـ [env.*]،
+# وأول بناء على Preview طلع من غير الكود خالص.
+[env.production.vars]
+COLLECTOR_CODE = "2468"
+
+[env.preview.vars]
+COLLECTOR_CODE = "2468"
