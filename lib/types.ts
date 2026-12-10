@@ -8,7 +8,7 @@ export interface PickupEvent {
 export interface Pickup {
   id: string;
   name: string;
-  phone: string;
+  phone?: string;
   area: string;
   address: string;
   landmark?: string;

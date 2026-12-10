@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppHeader } from '@/components/AppHeader';
 import { ChromeGate } from '@/components/ChromeGate';
+import { BottomNav } from '@/components/BottomNav';
 import { ServiceWorker } from '@/components/ServiceWorker';
 import { BRAND, MONEY, TAGLINE } from '@/lib/config';
 
@@ -34,11 +35,20 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl">
+      <head>
+        {/* الخطوط اللي بتترسم أول حاجة: بنحملها قبل الستايل عشان أول رسم يطلع بالخط النهائي */}
+        <link rel="preload" href="/fonts/alexandria-400-ar.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/alexandria-600-ar.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/inter-600-lat.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       <body>
         <ChromeGate>
           <AppHeader />
         </ChromeGate>
-        {children}
+        <div className="with-bottom-nav">{children}</div>
+        <ChromeGate>
+          <BottomNav />
+        </ChromeGate>
         <ServiceWorker />
       </body>
     </html>

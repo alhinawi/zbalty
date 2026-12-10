@@ -61,6 +61,13 @@ const MONEY = {
 const PHONE_RE = /^01[0125][0-9]{8}$/;
 const ID_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
+// اللي بيرجع للعميل: من غير رقم موبايل ولا رقم الحساب.
+// الرقم بيتشاف في شاشة المندوب بس، وهي محمية بالكود.
+function publicPickup(pickup: Pickup) {
+  const { phone, userId, ...rest } = pickup;
+  return rest;
+}
+
 function shilasFor(bags: number): number {
   return Math.max(1, Math.ceil(bags / MONEY.bagsPerShila));
 }
@@ -147,7 +154,7 @@ app.post('/pickups', async (c) => {
   ids.unshift(pickup.id);
   await c.env.REQUESTS.put(phoneKey, JSON.stringify(ids.slice(0, 50)));
 
-  return c.json({ pickup }, 201);
+  return c.json({ pickup: publicPickup(pickup) }, 201);
 });
 
 app.get('/pickups', async (c) => {
@@ -158,13 +165,13 @@ app.get('/pickups', async (c) => {
     await Promise.all(ids.map((id) => c.env.REQUESTS.get(`pickup:${id}`, 'json')))
   ).filter(Boolean) as Pickup[];
   pickups.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  return c.json({ pickups });
+  return c.json({ pickups: pickups.map(publicPickup) });
 });
 
 app.get('/pickups/:id', async (c) => {
   const pickup = (await c.env.REQUESTS.get(`pickup:${c.req.param('id')}`, 'json')) as Pickup | null;
   if (!pickup) return c.json({ error: 'مفيش طلب بالرقم ده' }, 404);
-  return c.json({ pickup });
+  return c.json({ pickup: publicPickup(pickup) });
 });
 
 app.post('/pickups/:id/cancel', async (c) => {
@@ -182,7 +189,13 @@ app.post('/pickups/:id/cancel', async (c) => {
   pickup.updatedAt = now;
   pickup.history.push({ status: 'cancelled', at: now });
   await c.env.REQUESTS.put(key, JSON.stringify(pickup));
-  return c.json({ pickup });
+  // الإلغاء بيفضّي غرفة الطلب كمان، عشان ميفضلش أثر لطلب ملغي
+  if (c.env.ORDER) {
+    await c.env.ORDER.get(c.env.ORDER.idFromName(pickup.id))
+      .fetch('https://order/release', { method: 'POST' })
+      .catch(() => null);
+  }
+  return c.json({ pickup: publicPickup(pickup) });
 });
 
 app.get('/collector', async (c) => {
@@ -240,7 +253,13 @@ app.post('/collector/:id/status', async (c) => {
   pickup.updatedAt = now;
   pickup.history.push({ status: next, at: now });
   await c.env.REQUESTS.put(key, JSON.stringify(pickup));
-  return c.json({ pickup });
+  // غرفة الطلب في الـ Durable Object مبتنتهيش لوحدها: بنفضيها أول ما الطلب يخلص أو يتلغي
+  if ((next === 'done' || next === 'cancelled') && c.env.ORDER) {
+    await c.env.ORDER.get(c.env.ORDER.idFromName(pickup.id))
+      .fetch('https://order/release', { method: 'POST' })
+      .catch(() => null);
+  }
+  return c.json({ pickup: publicPickup(pickup) });
 });
 
 // قبول الطلب: القرار بياخده Durable Object واحد لكل طلب، فمستحيل اتنين مندوبين
@@ -268,7 +287,7 @@ app.post('/pickups/:id/accept', async (c) => {
   pickup.updatedAt = now;
   pickup.history.push({ status: 'accepted', at: now });
   await c.env.REQUESTS.put(key, JSON.stringify(pickup));
-  return c.json({ won: true, pickup });
+  return c.json({ won: true, pickup: publicPickup(pickup) });
 });
 
 // حالة الغرفة: مين ماسك الطلب جوه الـ Durable Object، ومتى. للمراجعة بس.
@@ -337,7 +356,7 @@ app.post('/pickups/:id/release', async (c) => {
   pickup.updatedAt = now;
   pickup.history.push({ status: 'new', at: now });
   await c.env.REQUESTS.put(key, JSON.stringify(pickup));
-  return c.json({ pickup, released });
+  return c.json({ pickup: publicPickup(pickup), released });
 });
 
 // ============================================================

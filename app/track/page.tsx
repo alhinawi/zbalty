@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
+import { savedPhone } from '@/lib/storage';
 import { cancelPickup, getPickup } from '@/lib/api';
 import type { Pickup } from '@/lib/types';
 import { PickupSummary } from '@/components/PickupSummary';
@@ -42,7 +43,7 @@ function TrackInner() {
     if (!pickup) return;
     setCancelling(true);
     try {
-      const res = await cancelPickup(pickup.id, pickup.phone);
+      const res = await cancelPickup(pickup.id, savedPhone());
       setPickup(res.pickup);
     } catch {
       setError('معرفناش نلغي الطلب. جرب تاني أو كلمنا.');

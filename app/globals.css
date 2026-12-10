@@ -99,15 +99,15 @@ body {
 }
 
 .rise {
-  animation: zbaltyRise 520ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation: none;
 }
 
 .rise-2 {
-  animation: zbaltyRise 520ms cubic-bezier(0.22, 0.61, 0.36, 1) 90ms both;
+  animation: none;
 }
 
 .rise-3 {
-  animation: zbaltyRise 520ms cubic-bezier(0.22, 0.61, 0.36, 1) 180ms both;
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -453,4 +453,71 @@ body {
 
 .theme-juice .divider {
   background: rgba(253, 246, 238, 0.13);
+}
+
+/* ============================================================
+   الشريط السفلي: تنقل الموبايل الأساسي، ثابت تحت، وبيسيب مساحة
+   لشريط الإيماءات في أندرويد. المحتوى بياخد نفس المساحة من تحت
+   عشان مفيش حاجة تختفي وراه.
+   ============================================================ */
+:root {
+  --nav-h: 60px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+.bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  padding-bottom: var(--safe-b);
+  background: rgba(250, 246, 238, 0.92);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-top: 1px solid rgba(15, 27, 20, 0.08);
+}
+
+.bottom-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tab {
+  display: flex;
+  min-height: var(--nav-h);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-decoration: none;
+  color: rgba(15, 27, 20, 0.42);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.tab-label {
+  font-family: var(--font-arabic), var(--font-latin), sans-serif;
+}
+
+.tab-on {
+  color: var(--brand);
+}
+
+.tab-on .tab-label {
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .bottom-nav {
+    display: none;
+  }
+}
+
+/* المحتوى بيقف فوق الشريط بدل ما يختفي تحته، وبس لما الشريط موجود فعلاً */
+@media (max-width: 767px) {
+  body:has(.bottom-nav) .with-bottom-nav {
+    padding-bottom: calc(var(--nav-h) + var(--safe-b));
+  }
 }

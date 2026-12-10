@@ -12,7 +12,7 @@ export function AppHeader() {
           </span>
           <span className="wordmark text-[17px]">{BRAND}</span>
         </Link>
-        <nav className="row gap-2">
+        <nav className="row hidden gap-2 md:flex">
           <Link href="/account/" className="btn btn-outline min-h-9 px-4 text-[13px]">
             حسابي
           </Link>
