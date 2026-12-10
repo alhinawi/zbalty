@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { PHONE_RE } from '@/lib/config';
-import { type Account, login, logout, me, signup } from '@/lib/auth';
+import { type Account, googleSignIn, login, logout, me, signup } from '@/lib/auth';
+import { GoogleSignIn } from '@/components/GoogleSignIn';
 
 type Mode = 'signup' | 'login';
 
@@ -44,6 +45,20 @@ export default function AccountPage() {
       setPassword('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'حصلت مشكلة، جرب تاني');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function withGoogle(credential: string) {
+    setError('');
+    setBusy(true);
+    try {
+      const { user } = await googleSignIn(credential);
+      setAccount(user);
+      setPassword('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تسجيل جوجل مش نافع، جرب تاني');
     } finally {
       setBusy(false);
     }
@@ -111,32 +126,36 @@ export default function AccountPage() {
         الحساب بيخلي طلبك يتملى لوحده، وطلبك يفضل معاك لو غيّرت موبايلك.
       </p>
 
-      <form className="card rise rise-3 mt-4 space-y-3" onSubmit={submit}>
-        {mode === 'signup' && (
+      <div className="card rise rise-3 mt-4">
+        <form className="space-y-3" onSubmit={submit}>
+          {mode === 'signup' && (
+            <label className="field">
+              <span className="label">الاسم</span>
+              <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="اسمك اللي هنندهك بيه" autoComplete="name" />
+            </label>
+          )}
           <label className="field">
-            <span className="label">الاسم</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="اسمك اللي هنندهك بيه" autoComplete="name" />
+            <span className="label">الإيميل</span>
+            <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" dir="ltr" inputMode="email" autoComplete="email" />
           </label>
-        )}
-        <label className="field">
-          <span className="label">الإيميل</span>
-          <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" dir="ltr" inputMode="email" autoComplete="email" />
-        </label>
-        {mode === 'signup' && (
+          {mode === 'signup' && (
+            <label className="field">
+              <span className="label">الموبايل (اختياري)</span>
+              <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01xxxxxxxxx" dir="ltr" inputMode="tel" autoComplete="tel" />
+            </label>
+          )}
           <label className="field">
-            <span className="label">الموبايل (اختياري)</span>
-            <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01xxxxxxxxx" dir="ltr" inputMode="tel" autoComplete="tel" />
+            <span className="label">الباسورد</span>
+            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8 حروف أو أرقام على الأقل" dir="ltr" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />
           </label>
-        )}
-        <label className="field">
-          <span className="label">الباسورد</span>
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8 حروف أو أرقام على الأقل" dir="ltr" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />
-        </label>
-        {error && <p className="alert">{error}</p>}
-        <button className="btn btn-primary w-full" type="submit" disabled={busy}>
-          {busy ? <Loader2 size={18} className="animate-spin" /> : mode === 'signup' ? 'افتح الحساب' : 'دخول'}
-        </button>
-      </form>
+          {error && <p className="alert">{error}</p>}
+            <button className="btn btn-primary w-full" type="submit" disabled={busy}>
+              {busy ? <Loader2 size={18} className="animate-spin" /> : mode === 'signup' ? 'افتح الحساب' : 'دخول'}
+            </button>
+        </form>
+
+        <GoogleSignIn mode={mode} onCredential={withGoogle} />
+      </div>
 
       <button
         type="button"

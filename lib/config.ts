@@ -10,6 +10,11 @@ export const DOMAIN = 'zbalty.pages.dev';
 export const TAGLINE = 'خلي الزبالة علينا';
 export const HANDLE = 'zbalty';
 
+// معرّف عميل جوجل: عام بطبيعته، بيظهر في المتصفح ومش سر.
+// مفيش سر ولا متغير بيئة للجوجل: التوكن بيتحقق منه في functions/api/_google.ts
+export const GOOGLE_CLIENT_ID =
+  '440194888620-9jv6639833lguvn18mnmrqsveu7m07jv.apps.googleusercontent.com';
+
 // عنوان التواصل اللي بيظهر على الموقع (نفس العنوان اللي على موقع هناوي)
 export const SUPPORT_EMAIL = 'alhinaawi@gmail.com';
 // تاريخ آخر تحديث لصفحتي الخصوصية والشروط، بيتغير لما المحتوى يتغير

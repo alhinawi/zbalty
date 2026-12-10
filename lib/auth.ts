@@ -30,6 +30,13 @@ export function login(input: { email: string; password: string }) {
   return authFetch<{ user: Account }>('/api/auth/login', { method: 'POST', body: JSON.stringify(input) });
 }
 
+export function googleSignIn(credential: string) {
+  return authFetch<{ user: Account }>('/api/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+  });
+}
+
 export function logout() {
   return authFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
 }
