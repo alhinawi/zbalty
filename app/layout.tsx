@@ -3,13 +3,12 @@ import './globals.css';
 import { AppHeader } from '@/components/AppHeader';
 import { ChromeGate } from '@/components/ChromeGate';
 import { ServiceWorker } from '@/components/ServiceWorker';
-import { BRAND } from '@/lib/config';
+import { BRAND, MONEY, TAGLINE } from '@/lib/config';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://zbalty.pages.dev'),
-  title: `${BRAND} — شيلة زبالة من البيت`,
-  description:
-    'تطلب شيلة، حد ييجي ياخد زبالة بيتك من على الباب. الشيلة بـ 12 جنيه لحد 4 أكياس.',
+  title: `${BRAND} — ${TAGLINE}`,
+  description: `${TAGLINE}. الشيلة بـ ${MONEY.customerPerShila} جنيه لحد ${MONEY.bagsPerShila} أكياس، والمندوب ييجي ياخدها من على الباب.`,
   manifest: '/manifest.webmanifest',
   applicationName: BRAND,
   appleWebApp: { capable: true, title: BRAND, statusBarStyle: 'default' },
@@ -18,9 +17,9 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'ar_EG',
     siteName: BRAND,
-    title: `${BRAND} — شيلة زبالة من البيت`,
-    description: 'زبالة بيتك تطلع من عندك. الشيلة 12 جنيه.',
-    images: [{ url: '/img/og.jpg', width: 1200, height: 630, alt: BRAND }],
+    title: `${BRAND} — ${TAGLINE}`,
+    description: `${TAGLINE}. الشيلة ${MONEY.customerPerShila} جنيه.`,
+    images: [{ url: '/img/og.jpg', width: 1200, height: 630, alt: `${BRAND} — ${TAGLINE}` }],
   },
   twitter: { card: 'summary_large_image', images: ['/img/og.jpg'] },
 };

@@ -1,4 +1,4 @@
-import { BRAND, MONEY } from '@/lib/config';
+import { BRAND, MONEY, TAGLINE } from '@/lib/config';
 import { num } from '@/lib/format';
 
 function Sample({ tone }: { tone: 'green' | 'juice' }) {
@@ -6,7 +6,7 @@ function Sample({ tone }: { tone: 'green' | 'juice' }) {
     <div className={tone === 'juice' ? 'theme-juice stack' : 'stack'}>
       <div className="card stack">
         <span className="pill self-start">الشيلة بـ {num(MONEY.customerPerShila)} جنيه</span>
-        <h1 className="display">زبالة بيتك تطلع من عندك</h1>
+        <h1 className="display">{TAGLINE}</h1>
         <p className="body">تطلب شيلة، والمندوب ييجي ياخدها من على الباب في الميعاد اللي تختاره.</p>
         <button type="button" className="btn btn-primary btn-block">اطلب شيلة</button>
         <button type="button" className="btn btn-outline btn-block">شوف طلباتي</button>

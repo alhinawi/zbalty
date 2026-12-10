@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { CalendarCheck, HandCoins, MapPin, Phone, ShieldCheck, Trash2, Truck } from 'lucide-react';
-import { MONEY } from '@/lib/config';
+import { BRAND, DOMAIN, MONEY, TAGLINE } from '@/lib/config';
 import { num } from '@/lib/format';
 import { HeroCarousel } from '@/components/HeroCarousel';
 
@@ -98,6 +98,15 @@ export default function HomePage() {
       <Link href="/request/" className="btn btn-primary btn-block">
         اطلب شيلة بـ {num(MONEY.customerPerShila)} جنيه
       </Link>
+
+      <a
+        className="btn btn-outline btn-block"
+        href={`https://wa.me/?text=${encodeURIComponent(`${TAGLINE} — ${BRAND}\nاطلب شيلة زبالة من البيت بـ ${MONEY.customerPerShila} جنيه\nhttps://${DOMAIN}/`)}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        قول لجارك على واتساب
+      </a>
     </main>
   );
 }

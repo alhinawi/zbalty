@@ -13,6 +13,9 @@ export function AppHeader() {
           <span className="wordmark text-[17px]">{BRAND}</span>
         </Link>
         <nav className="row gap-2">
+          <Link href="/account/" className="btn btn-outline min-h-9 px-4 text-[13px]">
+            حسابي
+          </Link>
           <Link href="/requests/" className="btn btn-outline min-h-9 px-4 text-[13px]">
             طلباتي
           </Link>

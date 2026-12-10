@@ -1,6 +1,11 @@
 node_modules/
 .next/
 out/
-tsconfig.tsbuildinfo
+.wrangler/
+.env
+.env.*
+!.env.example
 .DS_Store
-.env*.local
+*.log
+npm-debug.log*
+tsconfig.tsbuildinfo

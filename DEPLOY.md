@@ -11,9 +11,12 @@ Static Next.js export plus one Pages Function for the API. No server, no databas
 ## Cloudflare Pages
 - Framework preset: none (or Next.js static). Build command `npm run build`, output `out`.
 - The API is a Pages Function at `functions/api/[[route]].ts` (Hono). It is compiled by Pages automatically from that folder; nothing extra to configure.
-- KV binding: `REQUESTS` (namespace `grar-requests`, id `b95f9f4290d44d688852b2239dc6d096`). Set it in the Pages project settings (Settings > Functions > KV namespace bindings) for both Production and Preview.
+- KV binding: `REQUESTS` (namespace `zbalty-requests`, id `3bb6f7927acb4eae996840af8e05df05`). Set it in the Pages project settings (Settings > Functions > KV namespace bindings) for both Production and Preview.
 - Environment variable: `COLLECTOR_CODE=2468` (collector screen gate). Set it in the Pages project settings.
 - `wrangler.toml` in the repo root mirrors both; keep them in sync if the project is deployed through Wrangler instead of git.
+
+## Known debt
+- Password hashing uses PBKDF2-SHA256 with 10000 iterations (`PBKDF2_ITERATIONS` in `functions/api/[[route]].ts`). That is low, kept there only to stay inside the free plan's per-request CPU limit. Raise it first if the plan ever allows more CPU.
 
 ## Notes
 - Everything is self-hosted: fonts in `public/fonts`, images in `public/img`. No external CDN calls at runtime.

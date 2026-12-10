@@ -1,13 +1,13 @@
 import type { MetadataRoute } from 'next';
-import { BRAND } from '@/lib/config';
+import { BRAND, MONEY, TAGLINE } from '@/lib/config';
 
 export const dynamic = 'force-static';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${BRAND} — شيلة زبالة من البيت`,
+    name: `${BRAND} — ${TAGLINE}`,
     short_name: BRAND,
-    description: 'اطلب شيلة زبالة من البيت، حد ييجي ياخدها من على الباب.',
+    description: `${TAGLINE}. اطلب شيلة زبالة من البيت بـ ${MONEY.customerPerShila} جنيه.`,
     start_url: '/',
     scope: '/',
     display: 'standalone',

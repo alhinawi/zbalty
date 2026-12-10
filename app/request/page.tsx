@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Loader2, Minus, Plus, Wallet } from 'lucide-react';
@@ -8,6 +8,7 @@ import { MONEY, PHONE_RE, SLOTS, collectorCut, customerTotal, shilasFor } from '
 import { dayLabel, nextDays, num } from '@/lib/format';
 import { createPickup } from '@/lib/api';
 import { saveId, savePhone } from '@/lib/storage';
+import { me } from '@/lib/auth';
 
 export default function RequestPage() {
   const router = useRouter();
@@ -24,6 +25,18 @@ export default function RequestPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [serverError, setServerError] = useState('');
+
+  useEffect(() => {
+    me()
+      .then(({ user }) => {
+        if (!user) return;
+        setName((v) => v || user.name);
+        setPhone((v) => v || user.phone);
+        setArea((v) => v || user.area);
+        setAddress((v) => v || user.address);
+      })
+      .catch(() => {});
+  }, []);
 
   const shilas = shilasFor(bags);
   const total = customerTotal(bags);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { TAGLINE } from '@/lib/config';
 
 type Slide = {
   img: string;
@@ -11,7 +12,7 @@ type Slide = {
 const SLIDES: Slide[] = [
   {
     img: '/img/bag.jpg',
-    title: 'زبالة بيتك تطلع من عندك',
+    title: TAGLINE,
     line: 'شيلة واحدة، والمندوب ييجي ياخدها من على الباب.',
   },
   {

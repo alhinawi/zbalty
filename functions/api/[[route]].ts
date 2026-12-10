@@ -1,9 +1,26 @@
 import { Hono } from 'hono';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 
 type Env = {
   REQUESTS: KVNamespace;
   COLLECTOR_CODE?: string;
+  ORDER?: DurableObjectNamespace;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 };
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  area?: string;
+  address?: string;
+  salt: string;
+  hash: string;
+  createdAt: string;
+  googleSub?: string;
+}
 
 type Slot = 'morning' | 'afternoon' | 'evening';
 type Status = 'new' | 'accepted' | 'onway' | 'done' | 'cancelled';
@@ -23,7 +40,10 @@ interface Pickup {
   price: number;
   collectorShare: number;
   appShare: number;
+  userId?: string;
   status: Status;
+  collector?: string;
+  acceptedAt?: string;
   createdAt: string;
   updatedAt: string;
   history: { status: Status; at: string }[];
@@ -96,9 +116,11 @@ app.post('/pickups', async (c) => {
   const today = cairoToday();
   if (date < today) return c.json({ error: 'اليوم اللي اختارته عدّى، اختار يوم تاني' }, 400);
 
+  const account = await sessionUser(c);
   const now = new Date().toISOString();
   const pickup: Pickup = {
     id: newId(),
+    userId: account?.id,
     name,
     phone,
     area,
@@ -219,6 +241,207 @@ app.post('/collector/:id/status', async (c) => {
   pickup.history.push({ status: next, at: now });
   await c.env.REQUESTS.put(key, JSON.stringify(pickup));
   return c.json({ pickup });
+});
+
+// قبول الطلب: القرار بياخده Durable Object واحد لكل طلب، فمستحيل اتنين مندوبين
+// يقبلوا نفس الطلب في نفس اللحظة.
+app.post('/pickups/:id/accept', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const collector = clean(body.collector, 60) || 'مندوب';
+  const key = `pickup:${c.req.param('id')}`;
+  const pickup = (await c.env.REQUESTS.get(key, 'json')) as Pickup | null;
+  if (!pickup) return c.json({ error: 'مفيش طلب بالرقم ده' }, 404);
+  if (!c.env.ORDER) return c.json({ error: 'خدمة قبول الطلبات مش متاحة' }, 503);
+
+  const stub = c.env.ORDER.get(c.env.ORDER.idFromName(pickup.id));
+  const res = await stub.fetch('https://order/accept', {
+    method: 'POST',
+    body: JSON.stringify({ collector }),
+  });
+  const out = (await res.json()) as { won: boolean; owner: string };
+  if (!out.won) return c.json({ won: false, owner: out.owner }, 409);
+
+  const now = new Date().toISOString();
+  pickup.status = 'accepted';
+  pickup.collector = collector;
+  pickup.acceptedAt = now;
+  pickup.updatedAt = now;
+  pickup.history.push({ status: 'accepted', at: now });
+  await c.env.REQUESTS.put(key, JSON.stringify(pickup));
+  return c.json({ won: true, pickup });
+});
+
+// ============================================================
+// الحسابات: إيميل وباسورد، والموبايل هو هوية الطلب.
+// كل حاجة في KV: مستخدم، فهرس الإيميل، فهرس الموبايل، وجلسة.
+// ============================================================
+const SESSION_COOKIE = 'zbalty_session';
+const SESSION_DAYS = 30;
+const PBKDF2_ITERATIONS = 10000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function b64(bytes: Uint8Array): string {
+  let out = '';
+  for (const b of bytes) out += String.fromCharCode(b);
+  return btoa(out);
+}
+
+function unb64(value: string): Uint8Array {
+  const raw = atob(value);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const bits = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bits))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function passwordHash(password: string, saltB64?: string): Promise<{ salt: string; hash: string }> {
+  const salt = saltB64 ? unb64(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, [
+    'deriveBits',
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    key,
+    256,
+  );
+  return { salt: b64(salt), hash: b64(new Uint8Array(bits)) };
+}
+
+function publicUser(user: User) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone || '',
+    area: user.area || '',
+    address: user.address || '',
+    createdAt: user.createdAt,
+  };
+}
+
+async function sessionUser(c: any): Promise<User | null> {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (!token) return null;
+  const sess = (await c.env.REQUESTS.get(`sess:${token}`, 'json')) as { userId: string } | null;
+  if (!sess) return null;
+  return ((await c.env.REQUESTS.get(`user:${sess.userId}`, 'json')) as User | null) || null;
+}
+
+async function startSession(c: any, userId: string): Promise<void> {
+  const token = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[^A-Za-z0-9]/g, '');
+  await c.env.REQUESTS.put(`sess:${token}`, JSON.stringify({ userId }), {
+    expirationTtl: SESSION_DAYS * 24 * 60 * 60,
+  });
+  setCookie(c, SESSION_COOKIE, token, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: true,
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
+  });
+}
+
+app.post('/auth/signup', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const name = clean(body.name, 60);
+  const email = clean(body.email, 120).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password : '';
+  const phone = clean(body.phone, 15);
+  const area = clean(body.area, 60);
+  const address = clean(body.address, 160);
+
+  if (name.length < 3) return c.json({ error: 'اكتب اسمك بالكامل' }, 400);
+  if (!EMAIL_RE.test(email)) return c.json({ error: 'اكتب إيميل صح' }, 400);
+  if (password.length < 8) return c.json({ error: 'الباسورد لازم 8 حروف أو أرقام على الأقل' }, 400);
+  if (phone && !PHONE_RE.test(phone)) return c.json({ error: 'رقم الموبايل لازم يبقى 11 رقم ويبدأ ب 01' }, 400);
+
+  const emailKey = `useremail:${await sha256Hex(email)}`;
+  if (await c.env.REQUESTS.get(emailKey)) return c.json({ error: 'الإيميل ده متسجل قبل كده' }, 409);
+  if (phone && (await c.env.REQUESTS.get(`userphone:${phone}`))) {
+    return c.json({ error: 'الموبايل ده متسجل قبل كده' }, 409);
+  }
+
+  const { salt, hash } = await passwordHash(password);
+  const user: User = {
+    id: newId(),
+    name,
+    email,
+    phone: phone || undefined,
+    area: area || undefined,
+    address: address || undefined,
+    salt,
+    hash,
+    createdAt: new Date().toISOString(),
+  };
+  await c.env.REQUESTS.put(`user:${user.id}`, JSON.stringify(user));
+  await c.env.REQUESTS.put(emailKey, user.id);
+  if (phone) await c.env.REQUESTS.put(`userphone:${phone}`, user.id);
+  await startSession(c, user.id);
+  return c.json({ user: publicUser(user) });
+});
+
+app.post('/auth/login', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const email = clean(body.email, 120).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!EMAIL_RE.test(email) || !password) return c.json({ error: 'الإيميل والباسورد مطلوبين' }, 400);
+
+  const userId = await c.env.REQUESTS.get(`useremail:${await sha256Hex(email)}`);
+  if (!userId) return c.json({ error: 'الإيميل أو الباسورد مش صح' }, 401);
+  const user = (await c.env.REQUESTS.get(`user:${userId}`, 'json')) as User | null;
+  if (!user) return c.json({ error: 'الإيميل أو الباسورد مش صح' }, 401);
+
+  const { hash } = await passwordHash(password, user.salt);
+  if (hash !== user.hash) return c.json({ error: 'الإيميل أو الباسورد مش صح' }, 401);
+
+  await startSession(c, user.id);
+  return c.json({ user: publicUser(user) });
+});
+
+app.post('/auth/logout', async (c) => {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (token) await c.env.REQUESTS.delete(`sess:${token}`);
+  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  return c.json({ ok: true });
+});
+
+app.get('/auth/me', async (c) => {
+  const user = await sessionUser(c);
+  return c.json({ user: user ? publicUser(user) : null });
+});
+
+app.patch('/auth/me', async (c) => {
+  const user = await sessionUser(c);
+  if (!user) return c.json({ error: 'لازم تدخل الأول' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const name = clean(body.name, 60) || user.name;
+  const phone = clean(body.phone, 15) || user.phone || '';
+  const area = clean(body.area, 60) || user.area || '';
+  const address = clean(body.address, 160) || user.address || '';
+  if (phone && !PHONE_RE.test(phone)) return c.json({ error: 'رقم الموبايل مش صح' }, 400);
+  if (phone && phone !== user.phone) {
+    const taken = await c.env.REQUESTS.get(`userphone:${phone}`);
+    if (taken && taken !== user.id) return c.json({ error: 'الموبايل ده متسجل قبل كده' }, 409);
+    if (user.phone) await c.env.REQUESTS.delete(`userphone:${user.phone}`);
+    await c.env.REQUESTS.put(`userphone:${phone}`, user.id);
+  }
+  const next: User = { ...user, name, phone: phone || undefined, area: area || undefined, address: address || undefined };
+  await c.env.REQUESTS.put(`user:${user.id}`, JSON.stringify(next));
+  return c.json({ user: publicUser(next) });
+});
+
+// تسجيل جوجل: متقفل لحد ما المفاتيح تتحط في إعدادات المشروع
+app.post('/auth/google', async (c) => {
+  if (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) {
+    return c.json({ error: 'تسجيل جوجل مش مفعّل دلوقتي' }, 501);
+  }
+  return c.json({ error: 'تسجيل جوجل لسه مش مظبوط' }, 501);
 });
 
 app.notFound((c) => c.json({ error: 'مفيش الطريق ده' }, 404));

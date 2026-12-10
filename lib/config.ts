@@ -5,7 +5,9 @@
 // ============================================================
 
 export const BRAND = 'زبالتي';
+// التاجلاين: بيتغير من هنا وبس، وبيظهر في الهيرو والعنوان والوصف وكارت المشاركة والمانيفست
 export const DOMAIN = 'zbalty.pages.dev';
+export const TAGLINE = 'خلي الزبالة علينا';
 export const HANDLE = 'zbalty';
 
 export const MONEY = {
