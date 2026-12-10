@@ -93,6 +93,10 @@ export default function AccountPage() {
             {busy ? 'لحظة…' : 'خروج'}
           </button>
         </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+          <Link href="/privacy/" className="footer-link">سياسة الخصوصية</Link>
+          <Link href="/terms/" className="footer-link">الشروط</Link>
+        </div>
         <p className="muted mt-4 text-[13px]">
           الموبايل بيتحقق منه مع أول كلام من المندوب، مش برسالة دلوقتي.
         </p>
@@ -144,6 +148,11 @@ export default function AccountPage() {
       >
         {mode === 'signup' ? 'عندك حساب؟ ادخل' : 'مش عندك حساب؟ افتح واحد'}
       </button>
+
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+        <Link href="/privacy/" className="footer-link">سياسة الخصوصية</Link>
+        <Link href="/terms/" className="footer-link">الشروط</Link>
+      </div>
     </main>
   );
 }
