@@ -26,10 +26,11 @@ declare global {
 // بنرسم الزرار مرة واحدة لما الـ API يبقى موجود، وبعدها بنراقب بس.
 // جوجل بتحط الإطار الأول بعرض صفر وبتظبط مقاسه بعد شوية، فالتكرار السريع
 // على renderButton بيلخبط المقاس ده. عشان كده: رسمة واحدة، ومراقبة،
-// ومحاولة تانية واحدة بس محروسة بعد حوالي ثانيتين لو مفيش زرار حقيقي.
+// ومحاولة تانية واحدة بس محروسة بعد حوالي ثانيتين لو مفيش زرار حقيقي،
+// وبنسيب المكان لحد ٨ ثواني لأن جوجل ساعات بتأخر مقاس الزرار لثواني.
 const POLL_MS = 250;
 const RETRY_AFTER_MS = 1800;
-const GIVE_UP_AFTER_MS = 5000;
+const GIVE_UP_AFTER_MS = 8000;
 const SWAP_GIVE_UP_MS = 2500;
 
 let scriptPromise: Promise<void> | null = null;
@@ -209,9 +210,11 @@ export function GoogleSignIn({ mode, onCredential }: Props) {
       }
 
       if (Date.now() - startedAt > GIVE_UP_AFTER_MS) {
-        // ولا محاولة رجّعت زرار: بنشيل المكان الفاضي، والخط الفاصل بيختفي معاه
+        // بعد ٨ ثواني من غير أي زرار حقيقي: بنشيل المكان الفاضي،
+        // والخط الفاصل بيختفي معاه، وبنسيب المراقبة
         dropNonReal(null);
         el.removeAttribute('data-rendered');
+        if (timer) window.clearInterval(timer);
       }
     };
 
