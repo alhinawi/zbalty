@@ -70,7 +70,7 @@ export function HeroCarousel() {
               width={1200}
               height={800}
               loading={i === 0 ? 'eager' : 'lazy'}
-              className="h-[300px] w-full object-cover"
+              className="h-[300px] w-full bg-[#0d140f] object-cover"
             />
             <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(9,20,14,0.86),rgba(9,20,14,0.28)_58%,rgba(9,20,14,0.06))]" />
             <div className="absolute inset-x-0 bottom-0 p-4">

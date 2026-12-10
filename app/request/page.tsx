@@ -70,7 +70,7 @@ export default function RequestPage() {
         notes: notes.trim() || undefined,
       });
       saveId(pickup.id);
-      savePhone(pickup.phone);
+      savePhone(phone.trim());
       router.push(`/track/?id=${pickup.id}`);
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'حصلت مشكلة، جرب تاني');

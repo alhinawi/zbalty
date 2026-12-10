@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Phone, MapPin, Package, RefreshCw, LogOut } from 'lucide-react';
-import { collectorAdvance, collectorList } from '@/lib/api';
+import { collectorAdvance, collectorList, releasePickup } from '@/lib/api';
 import type { Pickup } from '@/lib/types';
 import { BRAND, SLOTS } from '@/lib/config';
 import { dayLabel, num, sacksLabel, timeAgo } from '@/lib/format';
@@ -13,20 +13,6 @@ const TABS = [
   { id: 'open', label: 'كل المفتوح' },
   { id: 'done', label: 'خلصت' },
 ];
-
-const COLLECTOR_KEY = 'zbalty:collector';
-const OLD_COLLECTOR_KEY = 'sheelha:collector';
-
-/** The gate code saved by the old build is picked up under the new key once. */
-function savedCollectorCode(): string {
-  const value = sessionStorage.getItem(COLLECTOR_KEY);
-  if (value !== null) return value;
-  const old = sessionStorage.getItem(OLD_COLLECTOR_KEY);
-  if (old === null) return '';
-  sessionStorage.setItem(COLLECTOR_KEY, old);
-  sessionStorage.removeItem(OLD_COLLECTOR_KEY);
-  return old;
-}
 
 const NEXT_LABEL: Record<string, string> = {
   new: 'استلمت الطلب',
@@ -48,7 +34,7 @@ export default function CollectorPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const saved = savedCollectorCode();
+    const saved = sessionStorage.getItem('zbalty:collector') || sessionStorage.getItem('sheelha:collector') || '';
     if (saved) {
       setCode(saved);
       setEntered(true);
@@ -87,6 +73,19 @@ export default function CollectorPage() {
     }
   }
 
+  // سيب الطلب: بيرجّعه للطابور بدل ما يفضل مع مندوب مش هيروح
+  async function release(p: Pickup) {
+    if (!window.confirm('تسيب الطلب ده ويرجع للطابور؟')) return;
+    try {
+      const res = await releasePickup(p.id, code);
+      setPickups((list) => list.map((x) => (x.id === res.pickup.id ? res.pickup : x)));
+      load(tab, code);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      setError(msg.includes('مفيش الطريق') ? 'السيرفر لسه مش بيقبل سيب الطلب. جرب بعد شوية.' : 'معرفناش نسيب الطلب. جرب تاني.');
+    }
+  }
+
   if (!entered) {
     return (
       <main className="page stack pt-8">
@@ -97,7 +96,8 @@ export default function CollectorPage() {
             className="stack"
             onSubmit={(e) => {
               e.preventDefault();
-              sessionStorage.setItem(COLLECTOR_KEY, code);
+              sessionStorage.setItem('zbalty:collector', code);
+              sessionStorage.removeItem('sheelha:collector');
               setEntered(true);
             }}
           >
@@ -134,7 +134,7 @@ export default function CollectorPage() {
           <button
             type="button"
             onClick={() => {
-              sessionStorage.removeItem(COLLECTOR_KEY);
+              sessionStorage.removeItem('zbalty:collector');
               setEntered(false);
               setCode('');
             }}
@@ -221,6 +221,15 @@ export default function CollectorPage() {
                     </button>
                   )}
                 </div>
+                {p.status === 'accepted' && (
+                  <button
+                    type="button"
+                    onClick={() => release(p)}
+                    className="btn btn-soft min-h-9 w-full text-[13px]"
+                  >
+                    سيب الطلب
+                  </button>
+                )}
               </article>
             );
           })}

@@ -40,6 +40,13 @@ export function collectorList(code: string, scope: string) {
   );
 }
 
+export function releasePickup(id: string, code: string) {
+  return jsonFetch<{ pickup: Pickup }>(`/api/pickups/${encodeURIComponent(id)}/release`, {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  });
+}
+
 export function collectorAdvance(code: string, id: string, status: string) {
   return jsonFetch<{ pickup: Pickup }>(`/api/collector/${encodeURIComponent(id)}/status`, {
     method: 'POST',
