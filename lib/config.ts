@@ -10,6 +10,11 @@ export const DOMAIN = 'zbalty.pages.dev';
 export const TAGLINE = 'خلي الزبالة علينا';
 export const HANDLE = 'zbalty';
 
+// عنوان التواصل اللي بيظهر على الموقع (نفس العنوان اللي على موقع هناوي)
+export const SUPPORT_EMAIL = 'alhinaawi@gmail.com';
+// تاريخ آخر تحديث لصفحتي الخصوصية والشروط، بيتغير لما المحتوى يتغير
+export const LEGAL_UPDATED = '10 ديسمبر 2026';
+
 export const MONEY = {
   // الشيلة الواحدة: 10 للمندوب + 2 للتطبيق = 12 على العميل
   collectorPerShila: 10,

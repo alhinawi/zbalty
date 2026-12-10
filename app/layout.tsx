@@ -3,6 +3,7 @@ import './globals.css';
 import { AppHeader } from '@/components/AppHeader';
 import { ChromeGate } from '@/components/ChromeGate';
 import { BottomNav } from '@/components/BottomNav';
+import { SiteFooter } from '@/components/SiteFooter';
 import { ServiceWorker } from '@/components/ServiceWorker';
 import { BRAND, MONEY, TAGLINE } from '@/lib/config';
 
@@ -45,7 +46,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ChromeGate>
           <AppHeader />
         </ChromeGate>
-        <div className="with-bottom-nav">{children}</div>
+        <div className="with-bottom-nav">
+          {children}
+          <ChromeGate>
+            <SiteFooter />
+          </ChromeGate>
+        </div>
         <ChromeGate>
           <BottomNav />
         </ChromeGate>

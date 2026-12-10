@@ -197,7 +197,7 @@ body {
   .page {
     max-width: 34rem;
     margin-inline: auto;
-    padding: 0 1rem 6rem;
+    padding: 0 1rem 2.5rem;
   }
 
   .stack {
@@ -455,6 +455,27 @@ body {
   background: rgba(253, 246, 238, 0.13);
 }
 
+/* الفوتر: آخر حاجة في الصفحة، فيه لينكات الخصوصية والشروط والإيميل */
+.site-footer {
+  border-top: 1px solid var(--color-line);
+  margin-top: 1rem;
+}
+
+.footer-link {
+  color: var(--brand-dark);
+  text-decoration: none;
+}
+
+.footer-link:hover {
+  text-decoration: underline;
+}
+
+/* الهيدر الثابت فوق: معتم برضه، عشان أي حاجة بتعدي تحته تختفي */
+.app-header {
+  background: var(--bg);
+  border-bottom: 1px solid rgba(15, 27, 20, 0.07);
+}
+
 /* ============================================================
    الشريط السفلي: تنقل الموبايل الأساسي، ثابت تحت، وبيسيب مساحة
    لشريط الإيماءات في أندرويد. المحتوى بياخد نفس المساحة من تحت
@@ -471,10 +492,10 @@ body {
   bottom: 0;
   z-index: 40;
   padding-bottom: var(--safe-b);
-  background: rgba(250, 246, 238, 0.92);
-  backdrop-filter: saturate(180%) blur(14px);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
-  border-top: 1px solid rgba(15, 27, 20, 0.08);
+  /* معتم بالكامل: أي حاجة بتعدي تحت الشريط لازم تختفي، مش تبان من وراه */
+  background: var(--bg);
+  border-top: 1px solid rgba(15, 27, 20, 0.1);
+  box-shadow: 0 -6px 18px rgba(15, 27, 20, 0.05);
 }
 
 .bottom-nav ul {

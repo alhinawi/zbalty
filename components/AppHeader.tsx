@@ -4,7 +4,7 @@ import { BRAND } from '@/lib/config';
 
 export function AppHeader() {
   return (
-    <header className="glass sticky top-0 z-30">
+    <header className="app-header sticky top-0 z-30">
       <div className="mx-auto flex h-14 max-w-[34rem] items-center justify-between px-4">
         <Link href="/" className="row no-underline">
           <span className="grid h-8 w-8 place-items-center rounded-full bg-[color:var(--brand)] text-[color:var(--on-brand)]">
