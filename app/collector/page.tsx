@@ -14,6 +14,20 @@ const TABS = [
   { id: 'done', label: 'خلصت' },
 ];
 
+const COLLECTOR_KEY = 'zbalty:collector';
+const OLD_COLLECTOR_KEY = 'sheelha:collector';
+
+/** The gate code saved by the old build is picked up under the new key once. */
+function savedCollectorCode(): string {
+  const value = sessionStorage.getItem(COLLECTOR_KEY);
+  if (value !== null) return value;
+  const old = sessionStorage.getItem(OLD_COLLECTOR_KEY);
+  if (old === null) return '';
+  sessionStorage.setItem(COLLECTOR_KEY, old);
+  sessionStorage.removeItem(OLD_COLLECTOR_KEY);
+  return old;
+}
+
 const NEXT_LABEL: Record<string, string> = {
   new: 'استلمت الطلب',
   accepted: 'طلعت في الطريق',
@@ -34,7 +48,7 @@ export default function CollectorPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const saved = sessionStorage.getItem('sheelha:collector') || '';
+    const saved = savedCollectorCode();
     if (saved) {
       setCode(saved);
       setEntered(true);
@@ -83,7 +97,7 @@ export default function CollectorPage() {
             className="stack"
             onSubmit={(e) => {
               e.preventDefault();
-              sessionStorage.setItem('sheelha:collector', code);
+              sessionStorage.setItem(COLLECTOR_KEY, code);
               setEntered(true);
             }}
           >
@@ -120,7 +134,7 @@ export default function CollectorPage() {
           <button
             type="button"
             onClick={() => {
-              sessionStorage.removeItem('sheelha:collector');
+              sessionStorage.removeItem(COLLECTOR_KEY);
               setEntered(false);
               setCode('');
             }}
