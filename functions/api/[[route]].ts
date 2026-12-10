@@ -1,12 +1,12 @@
 import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { GOOGLE_CLIENT_ID } from '../../lib/config';
+import { verifyGoogleIdToken } from './_google';
 
 type Env = {
   REQUESTS: KVNamespace;
   COLLECTOR_CODE?: string;
   ORDER?: DurableObjectNamespace;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
 };
 
 interface User {
@@ -524,12 +524,61 @@ app.patch('/auth/me', async (c) => {
   return c.json({ user: publicUser(next) });
 });
 
-// تسجيل جوجل: متقفل لحد ما المفاتيح تتحط في إعدادات المشروع
+// تسجيل جوجل: توكن من المتصفح (Google Identity Services)، بنتحقق من توقيعه
+// بمفاتيح جوجل العامة، وبعدها بنعمل الجلسة زي تسجيل الإيميل بالظبط. مفيش سر.
 app.post('/auth/google', async (c) => {
-  if (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) {
-    return c.json({ error: 'تسجيل جوجل مش مفعّل دلوقتي' }, 501);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+
+  let payload;
+  try {
+    payload = await verifyGoogleIdToken(body.credential, GOOGLE_CLIENT_ID, {
+      origin: new URL(c.req.url).origin,
+    });
+  } catch {
+    return c.json({ error: 'تسجيل جوجل مش نافع، جرب تاني' }, 401);
   }
-  return c.json({ error: 'تسجيل جوجل لسه مش مظبوط' }, 501);
+
+  const sub = payload.sub;
+  const email = payload.email.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return c.json({ error: 'تسجيل جوجل مش نافع، جرب تاني' }, 401);
+  const emailKey = `useremail:${await sha256Hex(email)}`;
+
+  let user: User | null = null;
+  const bySub = await c.env.REQUESTS.get(`usersub:${sub}`);
+  if (bySub) user = (await c.env.REQUESTS.get(`user:${bySub}`, 'json')) as User | null;
+
+  if (!user) {
+    // نفس الشخص سجل قبل كده بالإيميل: بنربط حساب جوجل بالحساب اللي موجود
+    const byEmail = await c.env.REQUESTS.get(emailKey);
+    if (byEmail) {
+      const existing = (await c.env.REQUESTS.get(`user:${byEmail}`, 'json')) as User | null;
+      if (existing) {
+        user = { ...existing, googleSub: sub };
+        await c.env.REQUESTS.put(`user:${user.id}`, JSON.stringify(user));
+        await c.env.REQUESTS.put(`usersub:${sub}`, user.id);
+      }
+    }
+  }
+
+  if (!user) {
+    const fallbackName = email.split('@')[0].slice(0, 60) || 'صاحب حساب';
+    const name = clean(payload.name, 60) || fallbackName;
+    user = {
+      id: crypto.randomUUID(),
+      name,
+      email,
+      salt: '',
+      hash: '',
+      createdAt: new Date().toISOString(),
+      googleSub: sub,
+    };
+    await c.env.REQUESTS.put(`user:${user.id}`, JSON.stringify(user));
+    await c.env.REQUESTS.put(emailKey, user.id);
+    await c.env.REQUESTS.put(`usersub:${sub}`, user.id);
+  }
+
+  await startSession(c, user.id);
+  return c.json({ user: publicUser(user) });
 });
 
 app.notFound((c) => c.json({ error: 'مفيش الطريق ده' }, 404));
