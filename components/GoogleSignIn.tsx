@@ -23,9 +23,14 @@ declare global {
   }
 }
 
-// بنحاول نرسم الزرار خمس مرات على حوالي ٣ ثواني: جوجل ساعات بتتجاهل
-// renderButton لو اتنادى في نفس لحظة تحميل السكربت، وبترسم عادي بعدها.
-const RETRY_DELAYS_MS = [0, 250, 600, 1100, 1700, 2400];
+// بنرسم الزرار مرة واحدة لما الـ API يبقى موجود، وبعدها بنراقب بس.
+// جوجل بتحط الإطار الأول بعرض صفر وبتظبط مقاسه بعد شوية، فالتكرار السريع
+// على renderButton بيلخبط المقاس ده. عشان كده: رسمة واحدة، ومراقبة،
+// ومحاولة تانية واحدة بس محروسة بعد حوالي ثانيتين لو مفيش زرار حقيقي.
+const POLL_MS = 250;
+const RETRY_AFTER_MS = 1800;
+const GIVE_UP_AFTER_MS = 5000;
+const SWAP_GIVE_UP_MS = 2500;
 
 let scriptPromise: Promise<void> | null = null;
 
@@ -57,8 +62,8 @@ function loadGoogleScript(): Promise<void> {
   return scriptPromise;
 }
 
-/** الزرار اللي جوجل رسمته فعلاً، مش مجرد عنصر فاضي */
-function drawnFrame(el: HTMLElement | null): HTMLIFrameElement | null {
+/** الزرار الحقيقي: إطار جوجل اللي ليه عرض فعلي. عرض صفر = لسه مش مرسوم */
+function realFrame(el: Element | null): HTMLIFrameElement | null {
   const frame = el?.querySelector('iframe');
   if (!frame) return null;
   const box = frame.getBoundingClientRect();
@@ -66,18 +71,21 @@ function drawnFrame(el: HTMLElement | null): HTMLIFrameElement | null {
 }
 
 export function GoogleSignIn({ mode, onCredential }: Props) {
-  const slot = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const latest = useRef(onCredential);
   latest.current = onCredential;
 
-  const drawnMode = useRef<Mode | null>(null);
   const initialized = useRef(false);
-  const reinitialized = useRef(false);
+  const drawnMode = useRef<Mode | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    const timers: number[] = [];
+    const startedAt = Date.now();
+    let retried = false;
+    let swapTried = false;
+    let swapStartedAt = 0;
+    let timer: number | undefined;
 
     const optionsFor = (target: Mode) => ({
       theme: 'outline',
@@ -102,90 +110,124 @@ export function GoogleSignIn({ mode, onCredential }: Props) {
       return true;
     };
 
-    const draw = (target: Mode) => {
+    // كل رسمة بتاخد طفل خاص بيها، ومبنمسحش أي طفل فيه زرار حقيقي أبداً
+    const renderChild = (target: Mode) => {
+      const el = host.current;
       const api = window.google?.accounts?.id;
-      const el = slot.current;
-      if (!api || !el) return;
+      if (!el || !api) return null;
+      const child = document.createElement('div');
+      child.className = 'w-full';
+      child.dataset.mode = target;
+      el.appendChild(child);
       try {
         if (!initialized.current) initialize();
-        el.innerHTML = '';
-        api.renderButton(el, optionsFor(target));
+        api.renderButton(child, optionsFor(target));
       } catch {
-        // بنسيبها للمحاولة اللي بعدها
+        child.remove();
+        return null;
       }
+      return child;
     };
 
-    const settle = () => {
+    // بعد ما الزرار الجديد يترسم: بنسيب واحد بس، عشان ميبقاش فيه زرارين
+    const keepOnly = (keep: Element | null) => {
+      const el = host.current;
+      if (!el) return;
+      [...el.children].forEach((child) => {
+        if (child !== keep) child.remove();
+      });
+    };
+
+    const dropNonReal = (keep: Element | null) => {
+      const el = host.current;
+      if (!el) return;
+      [...el.children].forEach((child) => {
+        if (child !== keep && !realFrame(child)) child.remove();
+      });
+    };
+
+    const tick = () => {
       if (cancelled) return;
-      const el = slot.current;
-      if (drawnFrame(el)) {
-        drawnMode.current = mode;
+      const el = host.current;
+      if (!el) return;
+
+      const reals = [...el.children].filter((child) => realFrame(child)) as HTMLElement[];
+      const candidate = [...el.children].find((child) => !realFrame(child)) as HTMLElement | undefined;
+      const currentReal = reals.find((child) => (child.dataset.mode as Mode) === mode);
+
+      if (currentReal) {
+        // زرار الوضع الحالي مرسوم: مفيش أي رسم تاني، وبنشيل أي حاجة زيادة
         setReady(true);
+        drawnMode.current = mode;
+        keepOnly(currentReal);
         return;
       }
-      // الزرار اللي كان مرسوم قبل تبديل الوضع: بنرجعه بدل ما نسيب المكان فاضي
-      if (drawnMode.current && drawnMode.current !== mode) {
-        const previous = drawnMode.current;
-        draw(previous);
-        timers.push(
-          window.setTimeout(() => {
-            if (cancelled) return;
-            if (drawnFrame(slot.current)) setReady(true);
-            else giveUp();
-          }, 400),
-        );
-        return;
-      }
-      giveUp();
-    };
 
-    const giveUp = () => {
-      // مفيش زرار خالص بعد كل المحاولات: بنشيل المكان الفاضي، والخط الفاصل بيختفي معاه
-      if (cancelled || drawnFrame(slot.current)) return;
-      drawnMode.current = null;
+      if (reals.length) {
+        // فيه زرار حقيقي لوضع تاني: بيفضل ظاهر، وبنرسم الجديد جنبه
+        setReady(true);
+        drawnMode.current = (reals[0].dataset.mode as Mode) || drawnMode.current;
+        if (!candidate) {
+          if (!swapTried) {
+            swapTried = true;
+            swapStartedAt = Date.now();
+            renderChild(mode);
+          }
+          return;
+        }
+        if (Date.now() - swapStartedAt > SWAP_GIVE_UP_MS) {
+          // الجديد مرسش: بنشيله ونسيب القديم شغال
+          dropNonReal(reals[0]);
+        }
+        return;
+      }
+
+      // مفيش زرار حقيقي خالص
       setReady(false);
-      if (slot.current) slot.current.innerHTML = '';
+      drawnMode.current = null;
+
+      if (!candidate) {
+        // أول رسمة، أو المحاولة الواحدة المحروسة
+        if (startedAt === 0 || Date.now() - startedAt < RETRY_AFTER_MS) {
+          if (!el.hasAttribute('data-rendered')) {
+            el.setAttribute('data-rendered', '1');
+            renderChild(mode);
+          }
+          return;
+        }
+        if (!retried) {
+          retried = true;
+          renderChild(mode);
+        }
+        return;
+      }
+
+      if (!retried && Date.now() - startedAt > RETRY_AFTER_MS) {
+        retried = true;
+        renderChild(mode);
+        return;
+      }
+
+      if (Date.now() - startedAt > GIVE_UP_AFTER_MS) {
+        // ولا محاولة رجّعت زرار: بنشيل المكان الفاضي، والخط الفاصل بيختفي معاه
+        dropNonReal(null);
+        el.removeAttribute('data-rendered');
+      }
     };
 
-    loadGoogleScript().catch(() => {
-      // السكربت نفسه مشي: المحاولات هتلاقي الـ API مش موجود وتنضف المكان
-    });
-
-    RETRY_DELAYS_MS.forEach((delay, index) => {
-      timers.push(
-        window.setTimeout(() => {
-          if (cancelled) return;
-          const el = slot.current;
-          if (!el) return;
-
-          if (drawnFrame(el) && drawnMode.current === mode) {
-            setReady(true);
-            return;
-          }
-
-          if (!window.google?.accounts?.id) {
-            if (index === RETRY_DELAYS_MS.length - 1) giveUp();
-            return;
-          }
-
-          // محاولة initialize تانية مرة واحدة بس، لو الأولانية ضاعت
-          if (index === 2 && !reinitialized.current) {
-            reinitialized.current = true;
-            initialized.current = false;
-          }
-
-          draw(mode);
-
-          if (index === RETRY_DELAYS_MS.length - 1) {
-            timers.push(window.setTimeout(settle, 300));
-          }
-        }, delay),
-      );
-    });
+    loadGoogleScript()
+      .then(() => {
+        if (cancelled) return;
+        tick();
+        timer = window.setInterval(tick, POLL_MS);
+      })
+      .catch(() => {
+        if (!cancelled) setReady(false);
+      });
 
     return () => {
       cancelled = true;
-      timers.forEach((t) => window.clearTimeout(t));
+      if (timer) window.clearInterval(timer);
     };
   }, [mode]);
 
@@ -198,7 +240,7 @@ export function GoogleSignIn({ mode, onCredential }: Props) {
           <span className="divider flex-1" />
         </span>
       )}
-      <div ref={slot} data-gsi="retry" className="w-full [&>div]:mx-auto" />
+      <div ref={host} data-gsi="once" className="w-full [&>div]:mx-auto" />
     </div>
   );
 }
