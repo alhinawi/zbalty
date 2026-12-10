@@ -271,6 +271,75 @@ app.post('/pickups/:id/accept', async (c) => {
   return c.json({ won: true, pickup });
 });
 
+// حالة الغرفة: مين ماسك الطلب جوه الـ Durable Object، ومتى. للمراجعة بس.
+app.get('/pickups/:id/state', async (c) => {
+  const code = clean(c.req.query('code'), 40);
+  if (!c.env.COLLECTOR_CODE || code !== c.env.COLLECTOR_CODE) {
+    return c.json({ error: 'الكود غلط' }, 401);
+  }
+  if (!c.env.ORDER) return c.json({ error: 'خدمة قبول الطلبات مش متاحة' }, 503);
+  const pickup = (await c.env.REQUESTS.get(
+    `pickup:${c.req.param('id')}`,
+    'json',
+  )) as Pickup | null;
+  if (!pickup) return c.json({ error: 'مفيش طلب بالرقم ده' }, 404);
+
+  const stub = c.env.ORDER.get(c.env.ORDER.idFromName(pickup.id));
+  const res = await stub.fetch('https://order/state');
+  const room = (await res.json().catch(() => ({}))) as {
+    owner?: string | null;
+    acceptedAt?: string | null;
+  };
+  return c.json({
+    id: pickup.id,
+    status: pickup.status,
+    collector: pickup.collector ?? null,
+    acceptedAt: pickup.acceptedAt ?? null,
+    room: { owner: room.owner ?? null, acceptedAt: room.acceptedAt ?? null },
+  });
+});
+
+// تحرير الطلب: المندوب اللي ساب الشغل بيرجّعه للبول.
+// لازم الاتنين مع بعض: الغرفة تتفضى في الـ DO، والطلب يرجع 'new' في KV.
+// لو الغرفة اتفضت والطلب فضل 'accepted' من غير صاحب، الطلب بيتعلق ومحدش يقدر يقبله.
+app.post('/pickups/:id/release', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const code = clean(body.code, 40);
+  if (!c.env.COLLECTOR_CODE || code !== c.env.COLLECTOR_CODE) {
+    return c.json({ error: 'الكود غلط' }, 401);
+  }
+  if (!c.env.ORDER) return c.json({ error: 'خدمة قبول الطلبات مش متاحة' }, 503);
+
+  const key = `pickup:${c.req.param('id')}`;
+  const pickup = (await c.env.REQUESTS.get(key, 'json')) as Pickup | null;
+  if (!pickup) return c.json({ error: 'مفيش طلب بالرقم ده' }, 404);
+  if (pickup.status !== 'accepted' && pickup.status !== 'onway') {
+    return c.json({ error: 'الطلب مش ماسكه مندوب' }, 409);
+  }
+  // لو الطالب كتب اسم المندوب، لازم يكون هو اللي ماسك الطلب فعلاً
+  const who = clean(body.collector, 60);
+  if (who && pickup.collector && who !== pickup.collector) {
+    return c.json({ error: 'الطلب ماسكه مندوب تاني' }, 403);
+  }
+
+  const stub = c.env.ORDER.get(c.env.ORDER.idFromName(pickup.id));
+  const res = await stub.fetch('https://order/release', { method: 'POST' });
+  const out = (await res.json().catch(() => ({}))) as { released?: boolean };
+  if (!res.ok || !out.released) {
+    return c.json({ error: 'مش قدرنا نفضي الغرفة، الطلب زي ما هو' }, 502);
+  }
+
+  const now = new Date().toISOString();
+  const released = pickup.collector ?? null;
+  pickup.status = 'new';
+  delete pickup.collector;
+  delete pickup.acceptedAt;
+  pickup.updatedAt = now;
+  pickup.history.push({ status: 'new', at: now });
+  await c.env.REQUESTS.put(key, JSON.stringify(pickup));
+  return c.json({ pickup, released });
+});
+
 // ============================================================
 // الحسابات: إيميل وباسورد، والموبايل هو هوية الطلب.
 // كل حاجة في KV: مستخدم، فهرس الإيميل، فهرس الموبايل، وجلسة.
