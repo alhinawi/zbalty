@@ -3,25 +3,13 @@ pages_build_output_dir = "out"
 compatibility_date = "2025-11-01"
 compatibility_flags = ["nodejs_compat"]
 
-# قبول الطلب بيتم في Durable Object واحد لكل طلب (Worker منفصل: zbalty-orders).
-# البيئة المشتركة الوحيدة بين Production و Preview — السبب مكتوب في DEPLOY.md.
+kv_namespaces = [{ binding = "REQUESTS", id = "3bb6f7927acb4eae996840af8e05df05" }]
+
+# قبول الطلب بيتم في Durable Object واحد لكل طلب (Worker منفصل: zbalty-orders)
 [[durable_objects.bindings]]
 name = "ORDER"
 class_name = "OrderRoom"
 script_name = "zbalty-orders"
 
-# الطلبات: مساحة KV لكل بيئة. أي تجربة على Preview بتكتب في مساحة فاضية،
-# ومبتلمسش طلب حقيقي.
-[env.production]
-kv_namespaces = [{ binding = "REQUESTS", id = "3bb6f7927acb4eae996840af8e05df05" }]
-
-[env.preview]
-kv_namespaces = [{ binding = "REQUESTS", id = "bdffa08466dc42d2a07bb584188c1326" }]
-
-# الكود مكتوب صريح في كل بيئة: [vars] اللي بره الأقسام مش بتتورّث لـ [env.*]،
-# وأول بناء على Preview طلع من غير الكود خالص.
-[env.production.vars]
-COLLECTOR_CODE = "2468"
-
-[env.preview.vars]
+[vars]
 COLLECTOR_CODE = "2468"
