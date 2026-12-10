@@ -1,0 +1,456 @@
+@import "./fonts.css";
+@import "tailwindcss";
+
+/* =====================================================================
+   الطبقة البصرية لـ زبالتي — مبنية على هيكل Juice، بهوية زبالتي.
+   كل الشكل في الملف ده. مفيش لون ولا خط ولا مسافة برّاه.
+   =====================================================================
+
+   اللي أخدناه من Juice:
+   - أرضية دافية مش رمادي محايد، وسطح واحد مرتفع بس.
+   - حبر بثلاث درجات (100 / 56 / 34)، وأبيض صريح ممنوع.
+   - لون واحد للتمييز، وبيمرق الحالة بس: العنصر الحالي، لينك، كلمة واحدة.
+   - خط واحد، من 12 لـ 34 بكسل، أوزان 400/500/600، وسمك العناوين ينزل درجة.
+   - أسطح 10 بكسل، حبّات 999، خانة الكتابة 18، وأي حاجة عايمة زجاج.
+
+   اللي بدّلناه عشان هوية زبالتي (أخضر وأبيض):
+   - الأرضية كريمي دافي #FAF6EE بدل الأسود الدافي.
+   - الحبر أخضر غامق #0F1B14 بدل الكريمي.
+   - التمييز أخضر زبالتي #1A7A4A بدل البرتقالي، وبيتمرّق للحالة بس.
+   - الزرار الأساسي: كريمي على أخضر (نفس منطق Juice: كريمي على أقوى سطح،
+     وممنوع نص غامق على أخضر).
+   ===================================================================== */
+
+@theme {
+  --color-ground: #faf6ee;
+  --color-surface: #fffdf9;
+  --color-ink: #0f1b14;
+  --color-accent: #1a7a4a;
+  --color-accent-deep: #0f4f2e;
+  --color-cream: #fdf6ee;
+}
+
+:root {
+  --font-latin: "Inter";
+  --font-arabic: "Alexandria";
+}
+
+:root {
+  --bg: var(--color-ground);
+  --surface: var(--color-surface);
+
+  --fg: rgba(15, 27, 20, 1);
+  --fg-56: rgba(15, 27, 20, 0.56);
+  --fg-34: rgba(15, 27, 20, 0.34);
+  --fg-muted: var(--fg-56);
+
+  --brand: var(--color-accent);
+  --brand-dark: var(--color-accent-deep);
+  --brand-soft: rgba(26, 122, 74, 0.08);
+  --on-brand: var(--color-cream);
+
+  --color-line: rgba(15, 27, 20, 0.1);
+  --ring: rgba(253, 246, 238, 0.13);
+
+  --glass-bg: rgba(250, 246, 238, 0.76);
+  --glass-blur: 28px;
+
+  --r-surface: 10px;
+  --r-pill: 999px;
+  --r-field: 18px;
+
+  --shadow-raise: 0 8px 24px rgba(15, 27, 20, 0.06);
+  --shadow-deep: 0 24px 60px rgba(15, 27, 20, 0.18), 0 2px 8px rgba(15, 27, 20, 0.06);
+}
+
+html {
+  direction: rtl;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  min-height: 100svh;
+  overflow-x: clip;
+  font-family: var(--font-latin), var(--font-arabic), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.85;
+  font-weight: 400;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* حركة هادية: الحاجات بتيجي وتروح، واللمسة نفسها مالهاش حركة */
+@keyframes zbaltyRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: zbaltyRise 520ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.rise-2 {
+  animation: zbaltyRise 520ms cubic-bezier(0.22, 0.61, 0.36, 1) 90ms both;
+}
+
+.rise-3 {
+  animation: zbaltyRise 520ms cubic-bezier(0.22, 0.61, 0.36, 1) 180ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .rise-2,
+  .rise-3 {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@layer components {
+  /* ---------- نوع ---------- */
+  .display {
+    font-size: 34px;
+    line-height: 1.35;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--fg);
+  }
+
+  .h1 {
+    font-size: 26px;
+    line-height: 1.4;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--fg);
+  }
+
+  .h2 {
+    font-size: 20px;
+    line-height: 1.5;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .h3 {
+    font-size: 17px;
+    line-height: 1.6;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .body {
+    font-size: 15px;
+    line-height: 1.85;
+    font-weight: 400;
+    color: var(--fg);
+  }
+
+  .meta {
+    font-size: 13px;
+    line-height: 1.6;
+    font-weight: 500;
+    color: var(--fg-56);
+  }
+
+  .tiny {
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 500;
+    color: var(--fg-34);
+  }
+
+  .wordmark {
+    font-family: var(--font-arabic), var(--font-latin), sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--fg);
+  }
+
+  .muted {
+    color: var(--fg-56);
+  }
+
+  /* ---------- هيكل ---------- */
+  .page {
+    max-width: 34rem;
+    margin-inline: auto;
+    padding: 0 1rem 6rem;
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--color-line);
+  }
+
+  /* ---------- أسطح ---------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid rgba(15, 27, 20, 0.05);
+    border-radius: var(--r-surface);
+    box-shadow: var(--shadow-raise);
+    padding: 1rem;
+  }
+
+  .card-quiet {
+    background: transparent;
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-surface);
+    padding: 1rem;
+  }
+
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(120%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(120%);
+    box-shadow: inset 0 0 0 1px var(--ring), 0 12px 32px rgba(15, 27, 20, 0.08);
+  }
+
+  /* ---------- أزرار ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0 1.25rem;
+    border-radius: var(--r-pill);
+    border: none;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
+  .btn-soft {
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+  }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--color-line);
+    color: var(--fg);
+  }
+
+  .btn-danger {
+    background: transparent;
+    border: 1px solid rgba(185, 28, 28, 0.35);
+    color: #b91c1c;
+  }
+
+  .btn-block {
+    width: 100%;
+  }
+
+  /* ---------- حقول ---------- */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--fg-56);
+  }
+
+  .input,
+  .select,
+  .textarea {
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-field);
+    background: var(--surface);
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.6;
+    outline: none;
+  }
+
+  .textarea {
+    min-height: 5.5rem;
+    resize: vertical;
+  }
+
+  .input:focus,
+  .select:focus,
+  .textarea:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-soft);
+  }
+
+  .input.is-invalid,
+  .select.is-invalid,
+  .textarea.is-invalid {
+    border-color: #b91c1c;
+  }
+
+  .hint {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--fg-34);
+  }
+
+  .error-text {
+    font-size: 12px;
+    font-weight: 500;
+    color: #b91c1c;
+  }
+
+  /* ---------- حبّات وحالة ---------- */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--r-pill);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.6;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+  }
+
+  .pill-gold {
+    background: rgba(240, 165, 0, 0.14);
+    color: #7a5000;
+  }
+
+  .pill-muted {
+    background: rgba(15, 27, 20, 0.05);
+    color: var(--fg-56);
+  }
+
+  .pill-danger {
+    background: rgba(185, 28, 28, 0.08);
+    color: #b91c1c;
+  }
+
+  .price {
+    font-weight: 600;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* =====================================================================
+   صفحة المقارنة /design/ — نفس المكوّنات، لوحتين.
+   .theme-green هي اللي اخترناها. .theme-juice هي Juice بلونه هو.
+   ===================================================================== */
+.theme-juice {
+  --bg: #0d0502;
+  --surface: #211813;
+  --fg: #fdf6ee;
+  --fg-56: rgba(253, 246, 238, 0.56);
+  --fg-34: rgba(253, 246, 238, 0.34);
+  --fg-muted: var(--fg-56);
+  --brand: #ff7700;
+  --brand-dark: #ff7700;
+  --brand-soft: rgba(255, 119, 0, 0.12);
+  --on-brand: #0d0502;
+  --color-line: rgba(253, 246, 238, 0.13);
+  --glass-bg: rgba(13, 5, 2, 0.76);
+  --ring: rgba(253, 246, 238, 0.13);
+  --shadow-raise: none;
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: var(--r-surface);
+  padding: 1rem;
+}
+
+.theme-juice .card {
+  background: var(--surface);
+  border: 1px solid rgba(253, 246, 238, 0.06);
+  box-shadow: none;
+}
+
+.theme-juice .btn-primary {
+  background: #fdf6ee;
+  color: #0d0502;
+}
+
+.theme-juice .btn-outline {
+  color: #fdf6ee;
+}
+
+.theme-juice .input,
+.theme-juice .select,
+.theme-juice .textarea {
+  background: var(--surface);
+  color: #fdf6ee;
+  border-color: rgba(253, 246, 238, 0.13);
+}
+
+.theme-juice .pill {
+  background: rgba(255, 119, 0, 0.12);
+  color: #ff7700;
+}
+
+.theme-juice .price,
+.theme-juice .h1,
+.theme-juice .h2,
+.theme-juice .h3,
+.theme-juice .body,
+.theme-juice .display,
+.theme-juice .wordmark {
+  color: #fdf6ee;
+}
+
+.theme-juice .muted {
+  color: var(--fg-56);
+}
+
+.theme-juice .divider {
+  background: rgba(253, 246, 238, 0.13);
+}
