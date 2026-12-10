@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { GOOGLE_CLIENT_ID } from '@/lib/config';
 
+type Mode = 'signup' | 'login';
+
 type Props = {
-  mode: 'signup' | 'login';
+  mode: Mode;
   onCredential: (credential: string) => void;
 };
 
@@ -21,12 +23,12 @@ declare global {
   }
 }
 
+// بنحاول نرسم الزرار خمس مرات على حوالي ٣ ثواني: جوجل ساعات بتتجاهل
+// renderButton لو اتنادى في نفس لحظة تحميل السكربت، وبترسم عادي بعدها.
+const RETRY_DELAYS_MS = [0, 250, 600, 1100, 1700, 2400];
+
 let scriptPromise: Promise<void> | null = null;
 
-/**
- * تحميل سكربت جوجل مرة واحدة. لو فشل، بيرجع خطأ وبنعرضش أي زرار،
- * عشان ميبقاش فيه زرار جوجل بيتداس عليه ومش بيعمل حاجة.
- */
 function loadGoogleScript(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
   if (window.google?.accounts?.id) return Promise.resolve();
@@ -55,62 +57,135 @@ function loadGoogleScript(): Promise<void> {
   return scriptPromise;
 }
 
+/** الزرار اللي جوجل رسمته فعلاً، مش مجرد عنصر فاضي */
+function drawnFrame(el: HTMLElement | null): HTMLIFrameElement | null {
+  const frame = el?.querySelector('iframe');
+  if (!frame) return null;
+  const box = frame.getBoundingClientRect();
+  return box.width > 40 && box.height > 20 ? frame : null;
+}
+
 export function GoogleSignIn({ mode, onCredential }: Props) {
   const slot = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const latest = useRef(onCredential);
   latest.current = onCredential;
 
+  const drawnMode = useRef<Mode | null>(null);
+  const initialized = useRef(false);
+  const reinitialized = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
+    const timers: number[] = [];
 
-    loadGoogleScript()
-      .then(() => {
-        if (cancelled) return;
-        const api = window.google?.accounts?.id;
-        const el = slot.current;
-        if (!api || !el) return;
-        try {
-          api.initialize({
-            client_id: GOOGLE_CLIENT_ID,
-            ux_mode: 'popup',
-            callback: (response: { credential?: string }) => {
-              if (response?.credential) latest.current(response.credential);
-            },
-          });
-          el.innerHTML = '';
-          api.renderButton(el, {
-            theme: 'outline',
-            size: 'large',
-            text: mode === 'signup' ? 'signup_with' : 'signin_with',
-            locale: 'ar',
-            shape: 'pill',
-            width: 320,
-          });
-          // جوجل بترفض ترسم الزرار لو الدومين مش متسجل عندها، ووقتها بتسيب
-          // المكان فاضي من غير أي خطأ. بنتأكد إن فيه زرار اترسم فعلاً قبل
-          // ما نعرض أي حاجة، عشان ميبقاش فيه زرار ميت.
-          const verify = (clear: boolean) => {
-            if (cancelled || !slot.current) return;
-            const frame = slot.current.querySelector('iframe');
-            const box = frame?.getBoundingClientRect();
-            const shown = !!box && box.width > 40 && box.height > 20;
-            setReady(shown);
-            // بعد ما نستنى كفاية وملقيناش زرار، بنشيل المكان الفاضي كمان
-            if (!shown && clear) slot.current.innerHTML = '';
-          };
-          window.setTimeout(() => verify(false), 400);
-          window.setTimeout(() => verify(true), 1500);
-        } catch {
-          setReady(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setReady(false);
+    const optionsFor = (target: Mode) => ({
+      theme: 'outline',
+      size: 'large',
+      shape: 'pill',
+      locale: 'ar',
+      width: 320,
+      text: target === 'signup' ? 'signup_with' : 'signin_with',
+    });
+
+    const initialize = () => {
+      const api = window.google?.accounts?.id;
+      if (!api) return false;
+      api.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        ux_mode: 'popup',
+        callback: (response: { credential?: string }) => {
+          if (response?.credential) latest.current(response.credential);
+        },
       });
+      initialized.current = true;
+      return true;
+    };
+
+    const draw = (target: Mode) => {
+      const api = window.google?.accounts?.id;
+      const el = slot.current;
+      if (!api || !el) return;
+      try {
+        if (!initialized.current) initialize();
+        el.innerHTML = '';
+        api.renderButton(el, optionsFor(target));
+      } catch {
+        // بنسيبها للمحاولة اللي بعدها
+      }
+    };
+
+    const settle = () => {
+      if (cancelled) return;
+      const el = slot.current;
+      if (drawnFrame(el)) {
+        drawnMode.current = mode;
+        setReady(true);
+        return;
+      }
+      // الزرار اللي كان مرسوم قبل تبديل الوضع: بنرجعه بدل ما نسيب المكان فاضي
+      if (drawnMode.current && drawnMode.current !== mode) {
+        const previous = drawnMode.current;
+        draw(previous);
+        timers.push(
+          window.setTimeout(() => {
+            if (cancelled) return;
+            if (drawnFrame(slot.current)) setReady(true);
+            else giveUp();
+          }, 400),
+        );
+        return;
+      }
+      giveUp();
+    };
+
+    const giveUp = () => {
+      // مفيش زرار خالص بعد كل المحاولات: بنشيل المكان الفاضي، والخط الفاصل بيختفي معاه
+      if (cancelled || drawnFrame(slot.current)) return;
+      drawnMode.current = null;
+      setReady(false);
+      if (slot.current) slot.current.innerHTML = '';
+    };
+
+    loadGoogleScript().catch(() => {
+      // السكربت نفسه مشي: المحاولات هتلاقي الـ API مش موجود وتنضف المكان
+    });
+
+    RETRY_DELAYS_MS.forEach((delay, index) => {
+      timers.push(
+        window.setTimeout(() => {
+          if (cancelled) return;
+          const el = slot.current;
+          if (!el) return;
+
+          if (drawnFrame(el) && drawnMode.current === mode) {
+            setReady(true);
+            return;
+          }
+
+          if (!window.google?.accounts?.id) {
+            if (index === RETRY_DELAYS_MS.length - 1) giveUp();
+            return;
+          }
+
+          // محاولة initialize تانية مرة واحدة بس، لو الأولانية ضاعت
+          if (index === 2 && !reinitialized.current) {
+            reinitialized.current = true;
+            initialized.current = false;
+          }
+
+          draw(mode);
+
+          if (index === RETRY_DELAYS_MS.length - 1) {
+            timers.push(window.setTimeout(settle, 300));
+          }
+        }, delay),
+      );
+    });
 
     return () => {
       cancelled = true;
+      timers.forEach((t) => window.clearTimeout(t));
     };
   }, [mode]);
 
@@ -123,7 +198,7 @@ export function GoogleSignIn({ mode, onCredential }: Props) {
           <span className="divider flex-1" />
         </span>
       )}
-      <div ref={slot} className="w-full [&>div]:mx-auto" />
+      <div ref={slot} data-gsi="retry" className="w-full [&>div]:mx-auto" />
     </div>
   );
 }
